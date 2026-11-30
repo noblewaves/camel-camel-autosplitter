@@ -9,8 +9,11 @@ latest language version.
 cd tests/harness
 dotnet build -c Release -o out
 dotnet out/asl-harness.dll compile  ../../CamelCamel.asl   # C# 5 + latest
-dotnet out/asl-harness.dll fixtures ../../CamelCamel.asl   # 23 behaviour scenarios
+dotnet out/asl-harness.dll fixtures ../../CamelCamel.asl   # 24 behaviour scenarios
 ```
+
+The same two commands run on every push and pull request
+(`.github/workflows/tests.yml`).
 
 The fixture scenarios run the script's real actions in LiveSplit's order (update, then
 gameTime, reset and split, or start) against a scripted game model. They cover:
@@ -26,13 +29,14 @@ gameTime, reset and split, or start) against a scripted game model. They cover:
 - attaching mid-run
 - disabled splits
 - segment-count warnings
+- Game Time matching the game's own millisecond display
 
-They do not read or write any game process.
+They do not touch any game process.
 
-`live` mode drives the script against a running **disposable test copy** of the game
-on Linux, using a class-info JSON for the asl-help stand-in. It can simulate pickups
-and boss phases by writing that test copy's memory. Never point it at a copy you play
-on.
+`live` mode drives the script against a running copy of the game's Linux build, using
+a class-info JSON for the asl-help stand-in. Like the autosplitter, it only reads the
+game's memory. Its optional command file can split, skip, undo, reset or start the
+emulated LiveSplit timer by hand.
 
 `windows/CamelCamelWinCheck.cs` builds with the .NET Framework `csc.exe` on Windows and
 uses an installed LiveSplit's own assemblies:
@@ -40,4 +44,5 @@ uses an installed LiveSplit's own assemblies:
 - `compile`: run LiveSplit's ASL compiler on the script.
 - `makefiles`: write a splits file and a layout with LiveSplit's own savers.
 - `run`: host the Scriptable Auto Splitter (with asl-help) in a hidden window and print
-  every start, split and reset.
+  every start, split and reset. An optional last argument starts the timer by hand
+  after that many seconds.
