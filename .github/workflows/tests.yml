@@ -1,0 +1,23 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build the test harness
+        run: dotnet build tests/harness/Harness.csproj -c Release -o out
+      - name: Compile CamelCamel.asl (C# 5 and latest)
+        run: dotnet out/asl-harness.dll compile CamelCamel.asl
+      - name: Behaviour scenarios
+        run: dotnet out/asl-harness.dll fixtures CamelCamel.asl
