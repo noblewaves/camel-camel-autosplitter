@@ -1,5 +1,5 @@
 // =============================================================================
-//  Camel Camel - LiveSplit Auto Splitter (Windows)                 v1.0.0-rc.1
+//  Camel Camel - LiveSplit Auto Splitter (Windows)                      v1.0.0
 // -----------------------------------------------------------------------------
 //  Game:      Camel Camel by Zaphe (itch.io)
 //  Supported: v2b, Windows build (Unity 6000.3.19f1, Mono)
@@ -15,7 +15,8 @@
 //    6 Boss Phase 3   last pillar breaks (boss phase spinning -> finale)
 //    7 Finish         the in-game timer stops (credits)
 //
-//  Timing:    Game Time = the game's own timer (the time shown on the final
+//  Timing:    Game Time = the game's own timer, truncated to whole milliseconds
+//             exactly like the game displays it (in-game timer and final-time
 //             screen). Compare against Game Time in LiveSplit.
 //  Start:     when the in-game timer starts (Main scene loaded after Play).
 //  Reset:     optional (off by default): when you quit to the title screen.
@@ -36,7 +37,7 @@ startup
     vars.Helper.LoadSceneManager = false;
     vars.Helper.AlertGameTime();
 
-    vars.ScriptVersion = "1.0.0-rc.1";
+    vars.ScriptVersion = "1.0.0";
     // SHA-256 of Camel Camel_Data\Managed\Assembly-CSharp.dll per supported build
     vars.SupportedBuilds = new Dictionary<string, string>
     {
@@ -93,7 +94,20 @@ startup
             catch (Exception) { }
         }
     });
-    vars.F = (Func<double, string>)(x => x.ToString("F3", System.Globalization.CultureInfo.InvariantCulture));
+    // The game shows its timer with Timer.FormatTime: whole minutes plus
+    // (int)((elapsed % 60) * 1000) milliseconds, computed in float, so it truncates.
+    // Game Time and every logged time use the same arithmetic, so LiveSplit shows
+    // exactly the milliseconds the game shows (TimeSpan.FromSeconds would round).
+    Func<double, long> displayMs = t =>
+    {
+        float f = (float)t;
+        int minutes = (int)f / 60;
+        float seconds = f % 60f;
+        float scaled = seconds * 1000f;
+        return minutes * 60000L + (int)scaled;
+    };
+    vars.ToGameTime = (Func<double, TimeSpan>)(t => TimeSpan.FromTicks(displayMs(t) * TimeSpan.TicksPerMillisecond));
+    vars.F = (Func<double, string>)(t => (displayMs(t) / 1000.0).ToString("F3", System.Globalization.CultureInfo.InvariantCulture));
 
     // =========================================================================
     //  Attempt state machine
@@ -771,8 +785,8 @@ isLoading
 
 gameTime
 {
-    if (vars.SplitNow) return TimeSpan.FromSeconds((double)vars.SplitIgt);
-    if ((double)vars.GameTimeValue >= 0.0) return TimeSpan.FromSeconds((double)vars.GameTimeValue);
+    if (vars.SplitNow) return vars.ToGameTime((double)vars.SplitIgt);
+    if ((double)vars.GameTimeValue >= 0.0) return vars.ToGameTime((double)vars.GameTimeValue);
 }
 
 exit

@@ -1,5 +1,7 @@
 # Camel Camel LiveSplit Autosplitter
 
+[![tests](https://github.com/noblewaves/camel-camel-autosplitter/actions/workflows/tests.yml/badge.svg)](https://github.com/noblewaves/camel-camel-autosplitter/actions/workflows/tests.yml)
+
 Load-free **in-game time**, **auto start** and **autosplits** for
 [Camel Camel](https://www.speedrun.com/Camel_Camel) on Windows.
 
@@ -7,20 +9,16 @@ Load-free **in-game time**, **auto start** and **autosplits** for
 |---|---|
 | Game | [Camel Camel](https://zaphe.itch.io/camel-camel) by Zaphe |
 | Supported build | **v2b, Windows** (Unity 6000.3.19f1, Mono) |
-| Timing | Game Time = the game's own timer (speedrun.com's default timing for this game) |
-| Status | **1.0.0-rc.1** (release candidate, see [Test status](#test-status)) |
+| Timing | Game Time = the game's own timer, to the millisecond exactly as the game shows it (speedrun.com's default timing for this game) |
+| Version | **1.0.0**, validated in complete natural runs (see [Validation](#validation)) |
 
-## Download and get started
+## Download
 
-**[Download the Windows package (v1.0.0-rc.1)](https://github.com/noblewaves/camel-camel-autosplitter/releases/download/v1.0.0-rc.1/CamelCamel-Autosplitter-1.0.0-rc.1.zip)** · [Release notes](https://github.com/noblewaves/camel-camel-autosplitter/releases/tag/v1.0.0-rc.1) · [Report a problem](https://github.com/noblewaves/camel-camel-autosplitter/issues/new/choose)
+**[Download the Windows package (v1.0.0)](https://github.com/noblewaves/camel-camel-autosplitter/releases/download/v1.0.0/CamelCamel-Autosplitter-1.0.0.zip)** · [Latest release](https://github.com/noblewaves/camel-camel-autosplitter/releases/latest) · [Report a problem](https://github.com/noblewaves/camel-camel-autosplitter/issues/new/choose)
 
 Requires [LiveSplit](https://livesplit.org/downloads/) for Windows and Camel Camel v2b.
-Extract the ZIP, then follow **[manual installation](#manual-installation-available-now)** below.
-No installer or administrator access is required. The game and LiveSplit are not bundled.
-
-> **Release candidate:** Windows compilation, attachment, start and timer reads have
-> been checked. A full natural Windows run (pickups, pyramid skip, boss and credits)
-> is still pending. Please keep your manual split hotkey available and report any misses.
+Extract the ZIP, then follow the [installation steps](#install) below. No installer or
+administrator access is needed, and the game and LiveSplit are not bundled.
 
 ## Splits
 
@@ -34,7 +32,7 @@ Seven splits, in this order. Each one can be turned off in the settings.
 | 4 | Boss Phase 1 | the dash phase ends and the jump phase begins |
 | 5 | Boss Phase 2 | the jump phase ends and the spin phase begins |
 | 6 | Boss Phase 3 | the last pillar breaks and the finale begins |
-| 7 | Finish | the credits stop the in-game timer. Game Time then equals the final time the game shows |
+| 7 | Finish | the credits stop the in-game timer. Game Time then equals the final time the game shows, to the millisecond |
 
 The boss phase splits follow the game's own phase changes. Phase 1 therefore includes
 the game's 5-second wait after the camel falls into the pit, and Phase 2 includes the
@@ -48,7 +46,7 @@ reached the credits is never reset automatically.
 
 ## Install
 
-### Manual installation (available now)
+### Manual installation
 
 1. Download [`CamelCamel.asl`](CamelCamel.asl) and
    [`Camel Camel - Any%.lss`](Camel%20Camel%20-%20Any%25.lss) (7 empty segments, no
@@ -63,15 +61,15 @@ reached the credits is never reset automatically.
 6. Start from the game's title screen and press **Play**. Attaching midway through a
    run does not auto-start LiveSplit or replay earlier splits.
 
-Use only **one** autosplitter instance: do not keep the manual layout component enabled
-if you later activate this script through Edit Splits.
+### From LiveSplit's autosplitter list (pending review)
 
-### LiveSplit catalogue integration (not yet available)
+The autosplitter has been submitted to LiveSplit's community autosplitter list. Once it
+is accepted: right-click LiveSplit > **Edit Splits...**, set *Game Name* to
+`Camel Camel`, click **Activate**, and compare against **Game Time**. LiveSplit then
+downloads the script and asl-help by itself. Until then, use the manual steps above.
 
-An entry is prepared for the community-maintained LiveSplit autosplitter catalogue.
-Until its pull request is merged and the entry is available in your LiveSplit, use the
-manual instructions above. Once listed: **Edit Splits > Game Name: Camel Camel > Activate**
-will download the script and helper. You still need seven matching segments and **Game Time**.
+Use only **one** copy of the autosplitter: if you activate it through Edit Splits,
+remove the manually added Scriptable Auto Splitter from your layout.
 
 ## Settings
 
@@ -86,8 +84,8 @@ turn a split off, delete its segment.
 
 ## How it behaves
 
-- It **only reads** the game's memory. It never writes to the game, injects anything
-  or presses keys.
+- It **only reads** the game's memory. It never writes to the game, injects anything,
+  presses keys or uses the network. The only file it writes is the optional debug log.
 - Each split fires **once per attempt**, and only while LiveSplit is on **that split's
   segment**:
   - If you split by hand first, the autosplitter does not split again.
@@ -116,26 +114,23 @@ Turn off the splits you do not use and keep the remaining segments in order.
   game files are not the v2b Windows build. The script still tries, but splits may be
   missing.
 - **A split didn't fire.** Split by hand. The next autosplits keep working as long as
-  LiveSplit is on the right segment. Please open an issue with your `CamelCamel.log`.
+  LiveSplit is on the right segment. Please
+  [open an issue](https://github.com/noblewaves/camel-camel-autosplitter/issues/new/choose)
+  and attach your `CamelCamel.log`.
 
-## Test status
+## Validation
 
-Release candidate. **Verified:**
+- **Natural runs on Windows** (v2b, LiveSplit 1.8.17): over about 110 attempts, every
+  run that reached the credits (8 runs) got all seven splits automatically and in order.
+  One of those runs fell out of bounds during the boss fight, reloaded the arena and
+  still split correctly. No attempt produced a duplicate or out-of-order split, and when
+  a segment had already been split by hand, the matching game event did not split again.
+- LiveSplit 1.8.17's own ASL compiler accepts the script, and the pinned asl-help reads
+  the v2b Windows game.
+- The behaviour above is covered by 24 automated scenarios, which run on every change
+  (see the badge). Six deliberately planted bugs were each caught by those scenarios.
 
-- The script compiles and loads with LiveSplit 1.8.17's own ASL compiler and the
-  pinned asl-help.
-- On the v2b Windows build: asl-help reads the game, the version check matches, the
-  in-game-timer start is detected, LiveSplit auto-starts, the item scan finds the
-  pickaxe and both trowels, and Game Time follows the in-game timer.
-- The event-handling logic is covered by 23 fixture scenarios. Five deliberate bugs
-  were each caught by those tests.
-- Every split type, plus start, menu pause and quit to title, was exercised against
-  the real game memory of the v2b Linux build. In a disposable test copy, the item
-  pickups and boss phases were simulated by writing values to memory.
-
-**Not yet verified:** a complete natural Windows run with real pickups, a real pyramid
-skip and the real boss fight. A successful validation run is required before promotion to 1.0.0.
-See the [validation checklist](docs/VALIDATION.md) for what to record.
+Details: [validation record](docs/VALIDATION.md).
 
 ## Development
 

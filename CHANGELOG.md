@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0 (2026-11-29)
+
+First stable release for Camel Camel v2b (Windows).
+
+- Validated in natural runs on Windows: across about 110 attempts, every run that reached
+  the credits got all seven splits automatically and in order, including a run with an
+  arena reload during the boss fight. No duplicate or out-of-order splits.
+- Game Time now shows exactly the milliseconds the game displays. The game truncates its
+  timer to whole milliseconds; 1.0.0-rc.1 rounded instead, so it could read 1 ms higher
+  than the game's final-time screen. Debug-log times use the same value.
+- No other behaviour changes from 1.0.0-rc.1.
+
 ## 1.0.0-rc.1 (2026-11-29)
 
 First public release candidate for Camel Camel v2b (Windows).
@@ -11,5 +23,3 @@ First public release candidate for Camel Camel v2b (Windows).
   and undos never cause double splits.
 - Build check: Game Version shows `v2b` for the supported build, `Unsupported` otherwise.
 - Optional, size-capped debug log.
-
-Not yet verified: a complete natural run on Windows (see README > Test status).
