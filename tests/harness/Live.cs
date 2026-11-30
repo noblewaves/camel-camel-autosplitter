@@ -1,9 +1,7 @@
-// Live mode: runs the real script against a running DISPOSABLE Linux test copy of the
-// game, with asl-help emulated from a class-info JSON. Optional commands in <cmd-file>
-// simulate game events by writing to that test copy's memory (never the user's game):
-//   owner pickaxe|trowel   set Item.Owner on the first tracked item of that kind
-//   bossphase <n>          set EvilCamelFight.currentPhase
-//   timerstate <n>         set Timer.state
+// Live mode (Linux, read-only): runs the real script against a running copy of the
+// game's Linux build, with asl-help emulated from a class-info JSON. It only READS the
+// game's memory, like the autosplitter itself. Optional commands in <cmd-file> drive
+// LiveSplit by hand:
 //   split|skip|undo|reset|start   manual LiveSplit actions
 using System.Diagnostics;
 using System.Dynamic;
@@ -68,30 +66,8 @@ public static class Live
         Console.WriteLine("=== COMMAND: " + cmd);
         try
         {
-            dynamic v = r.Vars;
-            int[] off = v.Off;
             switch (p[0])
             {
-                case "owner":
-                    {
-                        int kind = p[1] == "pickaxe" ? 1 : 2;
-                        var items = (List<KeyValuePair<long, int>>)v.Items;
-                        var target = items.FirstOrDefault(kv => kv.Value == kind);
-                        if (target.Key == 0) { Console.WriteLine("    no tracked item of that kind"); break; }
-                        long timerObj = (long)(IntPtr)((IDictionary<string, object>)r.Current)["timerPtr"];   // any non-null object pointer
-                        ExtensionMethods.Write(game, target.Key + off[0], BitConverter.GetBytes(timerObj));
-                        Console.WriteLine($"    wrote Owner at 0x{target.Key + off[0]:X}");
-                        break;
-                    }
-                case "bossphase":
-                    ExtensionMethods.Write(game, (long)v.Boss + off[5], BitConverter.GetBytes(int.Parse(p[1])));
-                    break;
-                case "timerstate":
-                    {
-                        long tp = (long)(IntPtr)((IDictionary<string, object>)r.Current)["timerPtr"];
-                        ExtensionMethods.Write(game, tp + helper.Mono["Timer"]["state"], BitConverter.GetBytes(int.Parse(p[1])));
-                        break;
-                    }
                 case "split": r.Split("manual"); break;
                 case "skip": r.Skip(); break;
                 case "undo": r.Undo(); break;

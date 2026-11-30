@@ -1,6 +1,6 @@
 // Minimal stand-ins for the LiveSplit types an ASL script touches.
-// LiveSplit.ComponentUtil memory access is backed by Linux /proc/<pid>/mem so the
-// real script can also run against a disposable Linux build of the game ("live" mode).
+// LiveSplit.ComponentUtil memory access is backed by Linux /proc/<pid>/mem (opened
+// read-only) so the real script can also run against the game's Linux build ("live" mode).
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
@@ -69,7 +69,7 @@ namespace LiveSplit.ComponentUtil
         {
             if (!_mem.TryGetValue(p.Id, out var fs))
             {
-                fs = new FileStream($"/proc/{p.Id}/mem", FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite, 1, false);
+                fs = new FileStream($"/proc/{p.Id}/mem", FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1, false);
                 _mem[p.Id] = fs;
             }
             return fs;
@@ -95,13 +95,6 @@ namespace LiveSplit.ComponentUtil
                     return true;
                 }
             }
-            catch { return false; }
-        }
-
-        // test-only: used by live-mode commands to simulate events in a DISPOSABLE test copy
-        public static bool Write(Process p, long addr, byte[] data)
-        {
-            try { lock (_lock) { var fs = Mem(p); fs.Seek(addr, SeekOrigin.Begin); fs.Write(data, 0, data.Length); fs.Flush(); return true; } }
             catch { return false; }
         }
 

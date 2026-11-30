@@ -60,12 +60,23 @@ public class Scenario
         var got = R.Splits;
         bool ok = got.Count == want.Length;
         for (int i = 0; ok && i < want.Length; i++)
-            ok = got[i].index == want[i].index && got[i].how == want[i].how && (want[i].time < 0 || Math.Abs(got[i].time - want[i].time) < 1e-6);
+            ok = got[i].index == want[i].index && got[i].how == want[i].how && (want[i].time < 0 || Math.Abs(got[i].time - Disp(want[i].time)) < 1e-9);
         if (!ok)
             Failures.Add("splits mismatch\n        want: " + string.Join(" | ", want.Select(w => $"{w.index}:{w.how}@{w.time:F3}"))
                 + "\n        got:  " + string.Join(" | ", got.Select(w => $"{w.index}:{w.how}@{w.time:F3}")));
     }
     public double GT => R.GameTime.HasValue ? R.GameTime.Value.TotalSeconds : -1;
+    // The game's Timer.FormatTime: whole minutes + (int)((elapsed % 60) * 1000) ms, in float.
+    public static long DispMs(double t)
+    {
+        float f = (float)t;
+        int minutes = (int)f / 60;
+        float seconds = f % 60f;
+        float scaled = seconds * 1000f;
+        return minutes * 60000L + (int)scaled;
+    }
+    public static double Disp(double t) => DispMs(t) / 1000.0;
+    public bool GTis(double igt) => R.GameTime.HasValue && R.GameTime.Value.Ticks == DispMs(igt) * TimeSpan.TicksPerMillisecond;
 
     // ---- game actions
     public void Title(long timer) { G.Timer = timer; G.State = 0; G.Igt = 0; G.Loads = 0; G.LoadIgt = 0; G.Pickaxe = -1; G.Trowel = -1; G.Boss = 0; G.BossPhase = -1; }
@@ -113,6 +124,7 @@ public static class Fixtures
             ("start_option_off_then_manual_start", StartOptionOff, null, 7),
             ("splits_only_while_running", NoEventsWhenNotRunning, null, 7),
             ("defaults_and_settings_ids", Defaults, null, 7),
+            ("game_time_matches_game_display", GameTimeMatchesDisplay, null, 7),
         };
         int failed = 0, ran = 0;
         foreach (var (name, body, settings, segs) in all)
@@ -146,14 +158,14 @@ public static class Fixtures
         s.Play(); s.Ticks(1);
         s.Expect(s.R.Starts == 1 && s.R.Timer.CurrentSplitIndex == 0, "auto start when the in-game timer starts");
         s.Ticks(60);
-        s.Expect(Math.Abs(s.GT - s.Now) < 1e-6, "game time follows the in-game timer");
+        s.Expect(s.GTis(s.Now), "game time follows the in-game timer");
         s.ItemsFound(); s.Ticks(20);
         s.G.Pickaxe = 1; s.Ticks(1); double tPick = s.Now;
         s.Ticks(90);
         s.G.Trowel = 1; s.Ticks(1); double tTrow = s.Now;
         s.Ticks(120);
         s.LoadStart(); double tLoad = s.Now; s.Ticks(40);
-        s.Expect(Math.Abs(s.GT - tLoad) < 1e-6, "game time frozen during the load");
+        s.Expect(s.GTis(tLoad), "game time frozen during the load");
         s.G.State = 1; s.Ticks(45);                         // boss found only after the timer resumed
         s.Expect(s.R.Splits.Count == 2, "no arena split before the boss is confirmed");
         s.BossAppears(0x7000B055, 0); s.Ticks(200);
@@ -171,7 +183,7 @@ public static class Fixtures
         s.ExpectSplits((0, tPick, "auto"), (1, tTrow, "auto"), (2, tLoad, "auto"), (3, tP1, "auto"), (4, tP2, "auto"), (5, tP3, "auto"), (6, tEnd, "auto"));
         s.Expect(s.R.Timer.CurrentPhase == TimerPhase.Ended, "run ends on the Finish split");
         s.Expect(s.R.Resets == 0 && s.R.Starts == 1, "one start, no reset");
-        s.Expect(Math.Abs(s.GT - tEnd) < 1e-6, "final game time equals the in-game final time");
+        s.Expect(s.GTis(tEnd), "final game time equals the in-game final time");
     }
 
     static void StartRunToItems(Scenario s)
@@ -207,7 +219,7 @@ public static class Fixtures
         s.Expect(s.R.Splits.Count == 0, "no pickaxe split when the first valid reading is already 'owned'");
         double before = s.Now;
         s.G.Valid = false; s.Ticks(30);
-        s.Expect(Math.Abs(s.GT - before) < 1e-6, "game time kept while the game cannot be read");
+        s.Expect(s.GTis(before), "game time kept while the game cannot be read");
         s.Expect(s.R.Splits.Count == 0 && s.R.Resets == 0, "unreadable game causes no split/reset");
         s.G.Valid = true; s.Ticks(5);
         s.R.Split("manual");                                    // runner splits the pickaxe by hand
@@ -233,10 +245,10 @@ public static class Fixtures
         StartRunToItems(s);
         double t0 = s.Now;
         s.G.State = 2; s.Ticks(120);                       // pause menu: no load, timer frozen
-        s.Expect(Math.Abs(s.GT - t0) < 1e-6, "game time frozen in the pause menu");
+        s.Expect(s.GTis(t0), "game time frozen in the pause menu");
         s.Expect(s.R.Splits.Count == 0 && s.R.Resets == 0, "pausing does not split or reset");
         s.G.State = 1; s.Ticks(60);
-        s.Expect(Math.Abs(s.GT - (t0 + 60.0 / 60.0)) < 1e-6, "game time resumes from the frozen value");
+        s.Expect(s.GTis(s.Now) && Math.Abs(s.Now - t0 - 1.0) < 1e-9, "game time resumes from the frozen value");
         s.G.Pickaxe = 1; s.Ticks(1); double tPick = s.Now; s.Ticks(5);
         s.ExpectSplits((0, tPick, "auto"));
     }
@@ -272,7 +284,7 @@ public static class Fixtures
         s.Ticks(30); s.Play(); s.Ticks(2);
         s.Expect(s.R.Starts == 2, "the next game run starts a new attempt");
         s.ItemsFound(); s.Ticks(5); s.G.Pickaxe = 1; s.Ticks(1); double tPick = s.Now; s.Ticks(5);
-        s.Expect(s.R.Splits.Count == 2 && s.R.Splits[1].index == 0 && Math.Abs(s.R.Splits[1].time - tPick) < 1e-6, "the new attempt splits normally");
+        s.Expect(s.R.Splits.Count == 2 && s.R.Splits[1].index == 0 && Math.Abs(s.R.Splits[1].time - Scenario.Disp(tPick)) < 1e-9, "the new attempt splits normally");
     }
 
     static void TitleResetOff(Scenario s)
@@ -283,14 +295,14 @@ public static class Fixtures
         s.LoadStart(); s.Ticks(20);
         s.Title(0x10000300); s.Ticks(60);
         s.Expect(s.R.Resets == 0 && s.R.Timer.CurrentPhase == TimerPhase.Running, "no reset when the option is off");
-        s.Expect(Math.Abs(s.GT - last) < 1e-6, "game time stays at the last value of the timed run");
+        s.Expect(s.GTis(last), "game time stays at the last value of the timed run");
         s.Play(); s.Ticks(60); s.ItemsFound(); s.Ticks(5); s.G.Trowel = 1; s.Ticks(10);
         s.Expect(s.R.Splits.Count == 1 && s.R.Starts == 1, "a new game run is not mixed into the old attempt");
-        s.Expect(Math.Abs(s.GT - last) < 1e-6, "game time does not jump to the new game run");
+        s.Expect(s.GTis(last), "game time does not jump to the new game run");
         s.R.Reset(); s.Ticks(10);
         s.Expect(s.R.Starts == 1, "no auto start for a game run that is already under way");
         s.R.Start(); s.Ticks(2);
-        s.Expect(Math.Abs(s.GT - s.Now) < 1e-6, "manual start adopts the running game's time");
+        s.Expect(s.GTis(s.Now), "manual start adopts the running game's time");
     }
 
     static void FinishedRunNotReset(Scenario s)
@@ -310,7 +322,7 @@ public static class Fixtures
         StartRunToItems(s);
         s.G.Pickaxe = 1; s.Ticks(30); double last = s.Now;
         s.G.Valid = false; s.Ticks(120);                        // game closed
-        s.Expect(Math.Abs(s.GT - last) < 1e-6 && s.R.Resets == 0, "closing the game keeps the attempt and its time");
+        s.Expect(s.GTis(last) && s.R.Resets == 0, "closing the game keeps the attempt and its time");
         s.G.Valid = true; s.G.Pid = 2000; s.Title(0x20000100); s.Ticks(2);
         s.Expect(s.R.Resets == 1, "restarted game at the title resets (option on)");
         s.Play(); s.Ticks(2);
@@ -324,7 +336,7 @@ public static class Fixtures
         s.G.Valid = false; s.Ticks(60);
         s.G.Valid = true; s.G.Pid = 2000; s.Title(0x20000100); s.Ticks(30); s.Play(); s.Ticks(30);
         s.Expect(s.R.Resets == 0 && s.R.Starts == 1, "no reset/start with the option off");
-        s.Expect(Math.Abs(s.GT - last) < 1e-6, "game time stays with the original run");
+        s.Expect(s.GTis(last), "game time stays with the original run");
     }
 
     static void MidRunAttachOverworld(Scenario s)
@@ -332,7 +344,7 @@ public static class Fixtures
         s.G.State = 1; s.G.Igt = 50; s.G.Pickaxe = 1; s.G.Trowel = 0; s.Ticks(30);
         s.Expect(s.R.Starts == 0, "attaching mid-run does not auto start");
         s.R.Start(); s.Ticks(2);
-        s.Expect(Math.Abs(s.GT - s.Now) < 1e-6, "manual start follows the running game's time");
+        s.Expect(s.GTis(s.Now), "manual start follows the running game's time");
         s.Expect(s.R.Splits.Count == 0, "no historical splits are replayed");
         s.G.Trowel = 1; s.Ticks(5);
         s.Expect(s.R.Splits.Count == 0, "trowel does not split the open pickaxe segment");
@@ -408,7 +420,7 @@ public static class Fixtures
         s.R.Start(); s.Ticks(30);
         s.Expect(s.GT == 0, "game time waits at 0 until a game run starts");
         s.Play(); s.Ticks(30);
-        s.Expect(s.R.Starts == 1 && Math.Abs(s.GT - s.Now) < 1e-6, "the game run is bound without a second start");
+        s.Expect(s.R.Starts == 1 && s.GTis(s.Now), "the game run is bound without a second start");
         s.ItemsFound(); s.Ticks(5); s.G.Pickaxe = 1; s.Ticks(1); double t = s.Now; s.Ticks(5);
         s.ExpectSplits((0, t, "auto"));
     }
@@ -430,7 +442,7 @@ public static class Fixtures
         s.Title(0x10000100); s.Ticks(5); s.Play(); s.Ticks(30);
         s.Expect(s.R.Starts == 0, "LiveSplit's Start option off: no start");
         s.R.Start(); s.Ticks(2);
-        s.Expect(Math.Abs(s.GT - s.Now) < 1e-6, "manual start binds to the run in progress");
+        s.Expect(s.GTis(s.Now), "manual start binds to the run in progress");
         s.ItemsFound(); s.Ticks(5); s.G.Pickaxe = 1; s.Ticks(1); double t = s.Now; s.Ticks(5);
         s.ExpectSplits((0, t, "auto"));
     }
@@ -441,6 +453,31 @@ public static class Fixtures
         s.Title(0x10000100); s.Ticks(5); s.Play(); s.Ticks(5); s.ItemsFound(); s.Ticks(5);
         s.G.Pickaxe = 1; s.Ticks(5); s.G.Trowel = 1; s.Ticks(5);
         s.Expect(s.R.Splits.Count == 0 && s.R.Timer.CurrentPhase == TimerPhase.NotRunning, "nothing happens while LiveSplit is not running");
+    }
+
+    static void GameTimeMatchesDisplay(Scenario s)
+    {
+        s.Title(0x10000100); s.Ticks(5); s.Play(); s.Ticks(5);
+        // (float value the game holds, milliseconds the game displays)
+        var cases = new (float igt, long ms)[]
+        {
+            (130.19575f, 130195),   // rounding would show 2:10.196, the game shows 2:10.195
+            (59.99962f, 59999),     // rounding would show 1:00.000
+            (61.25f, 61250),
+            (0.0004f, 0),
+            (186.8195f, 186819),
+            (3599.25f, 3599250),
+        };
+        foreach (var c in cases)
+        {
+            s.G.State = 2; s.G.Igt = c.igt; s.Ticks(1);
+            long got = s.R.GameTime.HasValue ? s.R.GameTime.Value.Ticks / TimeSpan.TicksPerMillisecond : -1;
+            s.Expect(got == c.ms && s.R.GameTime.Value.Ticks % TimeSpan.TicksPerMillisecond == 0, $"igt {c.igt:R}: game time {got} ms, the game displays {c.ms} ms");
+        }
+        // splits carry the displayed value too
+        s.G.State = 1; s.G.Igt = 140.0; s.ItemsFound(); s.Ticks(2);
+        s.G.State = 2; s.G.Igt = 141.12399f; s.G.Pickaxe = 1; s.Ticks(1);
+        s.Expect(s.R.Splits.Count == 1 && Math.Abs(s.R.Splits[0].time - 141.123) < 1e-9, "split time uses the displayed milliseconds");
     }
 
     static void Defaults(Scenario s)
