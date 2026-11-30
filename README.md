@@ -118,23 +118,8 @@ Turn off the splits you do not use and keep the remaining segments in order.
   [open an issue](https://github.com/noblewaves/camel-camel-autosplitter/issues/new/choose)
   and attach your `CamelCamel.log`.
 
-## Validation
 
-- **Natural runs on Windows** (v2b, LiveSplit 1.8.17): over about 110 attempts, every
-  run that reached the credits (8 runs) got all seven splits automatically and in order.
-  One of those runs fell out of bounds during the boss fight, reloaded the arena and
-  still split correctly. No attempt produced a duplicate or out-of-order split, and when
-  a segment had already been split by hand, the matching game event did not split again.
-- LiveSplit 1.8.17's own ASL compiler accepts the script, and the pinned asl-help reads
-  the v2b Windows game.
-- The behaviour above is covered by 24 automated scenarios, which run on every change
-  (see the badge). Six deliberately planted bugs were each caught by those scenarios.
 
-Details: [validation record](docs/VALIDATION.md).
-
-## Development
-
-See the [test instructions](https://github.com/noblewaves/camel-camel-autosplitter/blob/main/tests/README.md) to run the tests.
 
 ## Credits and license
 
