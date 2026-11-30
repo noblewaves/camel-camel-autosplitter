@@ -6,10 +6,11 @@
 //   CamelCamelWinCheck makefiles <LiveSplitDir> <asl> <outLss> <outLayout> <debugLog:true|false>
 //       Writes a 7-segment splits file (XMLRunSaver) and a layout = LiveSplit's standard
 //       layout + the Scriptable Auto Splitter pointing at <asl> (XMLLayoutSaver).
-//   CamelCamelWinCheck run <LiveSplitDir> <layout> <lss> <seconds>
-//       Loads the layout/splits exactly like LiveSplit (XMLLayoutFactory/XMLRunFactory),
-//       runs the Scriptable Auto Splitter (and asl-help) in a hidden window for <seconds>,
-//       and prints every start/split/reset plus periodic autosplitter state.
+//   CamelCamelWinCheck run <LiveSplitDir> <layout> <lss> <seconds> [startAfterSeconds]
+//       Loads the layout exactly like LiveSplit (XMLLayoutFactory), runs the Scriptable
+//       Auto Splitter (and asl-help) in a hidden window for <seconds>, and prints every
+//       start/split/reset plus periodic autosplitter state. With startAfterSeconds the
+//       LiveSplit timer is started by hand at that point (like pressing the split key).
 // Nothing here touches the game's files or memory beyond what the autosplitter itself reads.
 using System;
 using System.Collections.Generic;
@@ -53,7 +54,8 @@ static class Program
     {
         if (args[0] == "compile") return Checks.Compile(args[2]);
         if (args[0] == "makefiles") return Checks.MakeFiles(LsDir, args[2], args[3], args[4], args[5] == "true");
-        if (args[0] == "run") return Checks.Run(LsDir, args[2], args[3], double.Parse(args[4], System.Globalization.CultureInfo.InvariantCulture));
+        if (args[0] == "run") return Checks.Run(LsDir, args[2], args[3], double.Parse(args[4], System.Globalization.CultureInfo.InvariantCulture),
+            args.Length > 5 ? double.Parse(args[5], System.Globalization.CultureInfo.InvariantCulture) : -1);
         Console.WriteLine("unknown mode");
         return 2;
     }
@@ -121,7 +123,7 @@ static class Checks
         new LiveSplit.UI.LayoutSavers.XMLLayoutSaver().Save(layout, ms);
 
         var doc = new XmlDocument();
-        doc.LoadXml(System.Text.Encoding.UTF8.GetString(ms.ToArray()).TrimStart('﻿'));
+        doc.LoadXml(System.Text.Encoding.UTF8.GetString(ms.ToArray()).TrimStart('\uFEFF'));
         XmlNode components = doc.SelectSingleNode("/Layout/Components");
         XmlElement comp = doc.CreateElement("Component");
         XmlElement path = doc.CreateElement("Path"); path.InnerText = "LiveSplit.ScriptableAutoSplit.dll"; comp.AppendChild(path);
@@ -155,7 +157,7 @@ static class Checks
         return 0;
     }
 
-    public static int Run(string lsDir, string layoutPath, string lssPath, double seconds)
+    public static int Run(string lsDir, string layoutPath, string lssPath, double seconds, double startAfter)
     {
         LiveSplit.UI.Components.ComponentManager.BasePath = lsDir;
         Trace.Listeners.Add(new TextWriterTraceListener(Console.Out));
@@ -182,7 +184,7 @@ static class Checks
         if (asl == null) { Console.WriteLine("NO Scriptable Auto Splitter component in the layout"); return 1; }
 
         var sw = Stopwatch.StartNew();
-        Func<string> gt = () => state.CurrentTime.GameTime.HasValue ? state.CurrentTime.GameTime.Value.TotalSeconds.ToString("F3") : "-";
+        Func<string> gt = () => state.CurrentTime.GameTime.HasValue ? state.CurrentTime.GameTime.Value.TotalSeconds.ToString("F7", System.Globalization.CultureInfo.InvariantCulture) : "-";
         state.OnStart += (s, e) => Console.WriteLine(string.Format("[{0,7:F2}s] >>> START (game time {1})", sw.Elapsed.TotalSeconds, gt()));
         state.OnSplit += (s, e) => Console.WriteLine(string.Format("[{0,7:F2}s] >>> SPLIT -> now on segment {1}/{2}, game time {3}", sw.Elapsed.TotalSeconds, state.CurrentSplitIndex + 1, state.Run.Count, gt()));
         state.OnReset += (s, e) => Console.WriteLine(string.Format("[{0,7:F2}s] >>> RESET", sw.Elapsed.TotalSeconds));
@@ -198,7 +200,8 @@ static class Checks
                 {
                     var d = (IDictionary<string, object>)script.Vars;
                     Func<string, string> g = k => d.ContainsKey(k) && d[k] != null ? d[k].ToString() : "-";
-                    v = " | bound=" + g("Bound") + " timerState=" + g("MState") + " loads=" + g("MLoads") + " scans=" + g("ScanNo")
+                    v = " | bound=" + g("Bound") + " timerState=" + g("MState") + " rawIgt=" + (d.ContainsKey("LastIgt") ? ((double)d["LastIgt"]).ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "-")
+                        + " loads=" + g("MLoads") + " scans=" + g("ScanNo")
                         + " items=" + (d.ContainsKey("Items") ? ((System.Collections.ICollection)d["Items"]).Count.ToString() : "-") + " boss=" + g("Boss")
                         + " ver=" + (script.GameVersion ?? "");
                 }
@@ -208,6 +211,12 @@ static class Checks
             Console.WriteLine(string.Format("[{0,7:F2}s] status: LiveSplit {1} segment {2}/{3} game time {4}{5}", sw.Elapsed.TotalSeconds, state.CurrentPhase, state.CurrentSplitIndex + 1, state.Run.Count, gt(), v));
         };
         status.Start();
+        if (startAfter >= 0)
+        {
+            var starter = new Timer { Interval = Math.Max(1, (int)(startAfter * 1000)) };
+            starter.Tick += (s, e) => { starter.Stop(); Console.WriteLine("starting the LiveSplit timer by hand"); new LiveSplit.Model.TimerModel { CurrentState = state }.Start(); };
+            starter.Start();
+        }
         var stop = new Timer { Interval = (int)(seconds * 1000) };
         stop.Tick += (s, e) => { stop.Stop(); form.Close(); };
         stop.Start();
