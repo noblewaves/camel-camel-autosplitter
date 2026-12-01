@@ -7,8 +7,13 @@
 3. Bump the version in `CamelCamel.asl` (header line and `vars.ScriptVersion`) and add a
    `CHANGELOG.md` entry.
 4. Build `CamelCamel-Autosplitter-<version>.zip` with `CamelCamel.asl`,
-   `Camel Camel - Any%.lss`, `README.md`, `LICENSE`, `CHANGELOG.md` and a
-   `SHA256SUMS.txt` for those files.
+   `Camel Camel - Any%.lss`, `Camel Camel - Any% (v2).lss`, `README.md`, `LICENSE`,
+   `CHANGELOG.md` and a `SHA256SUMS.txt` for those files.
+
+New game build: hash its `Camel Camel_Data\Managed\Assembly-CSharp.dll` (SHA-256,
+upper case), compare the classes the script reads and the Main/Arena scene data with a
+known build, then add it to `vars.SupportedBuilds` (and to `vars.NoBossFight` if its
+boss fight is skipped).
 5. Create a GitHub release `v<version>` from `main`, attach the ZIP and a
    `SHA256SUMS.txt` for the ZIP.
 

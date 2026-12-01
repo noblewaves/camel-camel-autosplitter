@@ -125,6 +125,13 @@ public static class Fixtures
             ("splits_only_while_running", NoEventsWhenNotRunning, null, 7),
             ("defaults_and_settings_ids", Defaults, null, 7),
             ("game_time_matches_game_display", GameTimeMatchesDisplay, null, 7),
+            // game version v2: no boss fight (the boss starts at the finale)
+            ("v2_seven_segments_boss_segments_skipped", V2SevenSegments, null, 7),
+            ("v2_boss_seen_at_intro_then_finale", V2IntroThenFinale, null, 7),
+            ("v2_four_segment_file", V2FourSegments, null, 4),
+            ("v2_undo_into_boss_segment_reskips", V2UndoReskip, null, 7),
+            ("v2_mid_run_attach_in_arena", V2MidRunAttachArena, null, 7),
+            ("four_segment_file_on_boss_fight_build", FourSegmentsFightBuild, null, 4),
         };
         int failed = 0, ran = 0;
         foreach (var (name, body, settings, segs) in all)
@@ -480,6 +487,100 @@ public static class Fixtures
         s.Expect(s.R.Splits.Count == 1 && Math.Abs(s.R.Splits[0].time - 141.123) < 1e-9, "split time uses the displayed milliseconds");
     }
 
+    // v2: Pickaxe, Trowel, arena load; the boss starts at the finale (phase 4)
+    static (double pick, double trow, double load) V2ToArena(Scenario s, int firstPhase)
+    {
+        s.R.Vars.BossFight = false;
+        s.R.Vars.Build = "v2";
+        StartRunToItems(s);
+        s.G.Pickaxe = 1; s.Ticks(1); double a = s.Now; s.Ticks(30);
+        s.G.Trowel = 1; s.Ticks(1); double b = s.Now; s.Ticks(30);
+        s.LoadStart(); double c = s.Now; s.Ticks(40);
+        s.G.State = 1; s.Ticks(5);
+        s.BossAppears(0x7000B055, firstPhase); s.Ticks(1);
+        return (a, b, c);
+    }
+
+    static double V2Finish(Scenario s)
+    {
+        s.Ticks(900);                                        // finale cinematic
+        s.LoadStart(); s.Ticks(30);
+        s.G.State = 3; s.Ticks(1); double t = s.Now;
+        s.Ticks(30);
+        return t;
+    }
+
+    static void V2SevenSegments(Scenario s)
+    {
+        var (a, b, c) = V2ToArena(s, 4);
+        s.Ticks(3);
+        s.Expect(s.R.Timer.CurrentSplitIndex == 6, "boss phase segments skipped right after the arena split (on segment " + (s.R.Timer.CurrentSplitIndex + 1) + ")");
+        double t = V2Finish(s);
+        s.ExpectSplits((0, a, "auto"), (1, b, "auto"), (2, c, "auto"), (3, -1, "autoskip"), (4, -1, "autoskip"), (5, -1, "autoskip"), (6, t, "auto"));
+        s.Expect(s.R.Timer.CurrentPhase == TimerPhase.Ended, "run ends on the Finish split");
+        s.Expect(s.GTis(t), "final game time equals the in-game final time");
+        s.Expect(!LiveSplit.Options.Log.Lines.Any(l => l.Contains("WARNING")), "no segment-count warning");
+    }
+
+    static void V2IntroThenFinale(Scenario s)
+    {
+        var (a, b, c) = V2ToArena(s, 0);                     // found before the boss's Start ran
+        s.Ticks(2);
+        s.G.BossPhase = 4; s.Ticks(5);                       // debug start: straight to the finale
+        double t = V2Finish(s);
+        s.ExpectSplits((0, a, "auto"), (1, b, "auto"), (2, c, "auto"), (3, -1, "autoskip"), (4, -1, "autoskip"), (5, -1, "autoskip"), (6, t, "auto"));
+        s.Expect(LiveSplit.Options.Log.Lines.Any(l => l.Contains("has no boss fight, no boss phase splits")), "phase jump logged, no boss events");
+        s.Expect(!LiveSplit.Options.Log.Lines.Any(l => l.Contains("EVENT boss")), "no boss phase events on v2");
+    }
+
+    static void V2FourSegments(Scenario s)
+    {
+        var (a, b, c) = V2ToArena(s, 4);
+        double t = V2Finish(s);
+        s.ExpectSplits((0, a, "auto"), (1, b, "auto"), (2, c, "auto"), (3, t, "auto"));
+        s.Expect(s.R.Timer.CurrentPhase == TimerPhase.Ended, "run ends on the Finish split");
+        s.Expect(!LiveSplit.Options.Log.Lines.Any(l => l.Contains("WARNING")), "no segment-count warning");
+    }
+
+    static void V2UndoReskip(Scenario s)
+    {
+        var (a, b, c) = V2ToArena(s, 4);
+        s.Ticks(3);
+        s.R.Undo(); s.Ticks(2);                              // undo lands on a boss phase segment
+        s.Expect(s.R.Timer.CurrentSplitIndex == 6, "boss phase segment skipped again after an undo");
+        double t = V2Finish(s);
+        s.ExpectSplits((0, a, "auto"), (1, b, "auto"), (2, c, "auto"), (3, -1, "autoskip"), (4, -1, "autoskip"), (5, -1, "autoskip"), (6, t, "auto"));
+    }
+
+    static void V2MidRunAttachArena(Scenario s)
+    {
+        s.R.Vars.BossFight = false;
+        s.R.Vars.Build = "v2";
+        s.G.State = 1; s.G.Igt = 40; s.G.Loads = 0; s.BossAppears(0x7000B055, 4); s.Ticks(10);
+        s.R.Start(); s.Ticks(2);
+        s.Expect(s.R.Timer.CurrentSplitIndex == 0, "nothing skipped before the runner reaches the boss segments");
+        s.R.Skip(); s.R.Skip(); s.R.Skip(); s.Ticks(2);      // runner skips Pickaxe, Trowel, Boss Arena
+        double t = V2Finish(s);
+        s.ExpectSplits((0, -1, "skip"), (1, -1, "skip"), (2, -1, "skip"), (3, -1, "autoskip"), (4, -1, "autoskip"), (5, -1, "autoskip"), (6, t, "auto"));
+    }
+
+    static void FourSegmentsFightBuild(Scenario s)
+    {
+        StartRunToItems(s);
+        s.G.Pickaxe = 1; s.Ticks(1); double a = s.Now; s.Ticks(5);
+        s.G.Trowel = 1; s.Ticks(1); double b = s.Now; s.Ticks(5);
+        s.LoadStart(); double c = s.Now; s.Ticks(5); s.G.State = 1; s.Ticks(2); s.BossAppears(0x7000B055, 0); s.Ticks(5);
+        s.G.BossPhase = 1; s.Ticks(5);
+        s.G.BossPhase = 2; s.Ticks(5);
+        s.G.BossPhase = 3; s.Ticks(5);
+        s.G.BossPhase = 4; s.Ticks(5);
+        s.LoadStart(); s.Ticks(5); s.G.State = 3; s.Ticks(1); double t = s.Now; s.Ticks(5);
+        s.ExpectSplits((0, a, "auto"), (1, b, "auto"), (2, c, "auto"), (3, t, "auto"));
+        s.Expect(s.R.Timer.CurrentPhase == TimerPhase.Ended, "run ends on the Finish split");
+        s.Expect(LiveSplit.Options.Log.Lines.Count(l => l.Contains("no boss phase segments")) == 1, "no-boss-segments note logged once");
+        s.Expect(!LiveSplit.Options.Log.Lines.Any(l => l.Contains("WARNING")), "no segment-count warning");
+    }
+
     static void Defaults(Scenario s)
     {
         var ids = s.R.Settings.Ids;
@@ -490,5 +591,10 @@ public static class Fixtures
         s.Expect(!s.R.Settings.Values["debug_log"], "debug log off by default");
         var h = (AslHelpStub)s.R.Vars.Helper;
         s.Expect(h.GameName == "Camel Camel" && !h.LoadSceneManager && h.AlertCalls == 1, "asl-help configured (name, no scene manager, game time alert)");
+        var builds = (Dictionary<string, string>)s.R.Vars.SupportedBuilds;
+        s.Expect(string.Join(",", builds.Values) == "v1,v2,v2a,v2b", "supported builds: " + string.Join(",", builds.Values));
+        s.Expect(builds.Keys.All(k => k.Length == 64 && k == k.ToUpperInvariant()), "build hashes are upper-case SHA-256");
+        s.Expect(((HashSet<string>)s.R.Vars.NoBossFight).SetEquals(new[] { "v2" }), "only v2 has no boss fight");
+        s.Expect((bool)s.R.Vars.BossFight, "boss fight assumed until the build is known");
     }
 }

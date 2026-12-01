@@ -8,15 +8,16 @@ Load-free **in-game time**, **auto start** and **autosplits** for
 | | |
 |---|---|
 | Game | [Camel Camel](https://zaphe.itch.io/camel-camel) by Zaphe |
-| Supported build | **v2b, Windows** (Unity 6000.3.19f1, Mono) |
+| Supported builds | **v2, v2a and v2b, Windows** (also v1), Unity 6000.3.19f1, Mono. See [Game versions](#game-versions) |
 | Timing | Game Time = the game's own timer, to the millisecond exactly as the game shows it (speedrun.com's default timing for this game) |
-| Version | **1.0.0**, validated in complete natural runs (see [Validation](#validation)) |
+| Version | **1.1.0**, validated in natural runs on Windows (v2 and v2b, see [Validation](docs/VALIDATION.md)) |
 
 ## Download
 
-**[Download the Windows package (v1.0.0)](https://github.com/noblewaves/camel-camel-autosplitter/releases/download/v1.0.0/CamelCamel-Autosplitter-1.0.0.zip)** · [Latest release](https://github.com/noblewaves/camel-camel-autosplitter/releases/latest) · [Report a problem](https://github.com/noblewaves/camel-camel-autosplitter/issues/new/choose)
+**[Download the Windows package (v1.1.0)](https://github.com/noblewaves/camel-camel-autosplitter/releases/download/v1.1.0/CamelCamel-Autosplitter-1.1.0.zip)** · [Latest release](https://github.com/noblewaves/camel-camel-autosplitter/releases/latest) · [Report a problem](https://github.com/noblewaves/camel-camel-autosplitter/issues/new/choose)
 
-Requires [LiveSplit](https://livesplit.org/downloads/) for Windows and Camel Camel v2b.
+Requires [LiveSplit](https://livesplit.org/downloads/) for Windows and the Windows build of
+Camel Camel v2, v2a or v2b.
 Extract the ZIP, then follow the [installation steps](#install) below. No installer or
 administrator access is needed, and the game and LiveSplit are not bundled.
 
@@ -37,20 +38,42 @@ Seven splits, in this order. Each one can be turned off in the settings.
 The boss phase splits follow the game's own phase changes. Phase 1 therefore includes
 the game's 5-second wait after the camel falls into the pit, and Phase 2 includes the
 7-second wait after the camel is pushed over the void. The finale cinematic belongs to
-the Finish segment.
+the Finish segment. **v2 has no boss fight**, so it uses splits 1, 2, 3 and 7 only (see
+[Game versions](#game-versions)).
 
 **Start:** when the in-game timer starts, which happens when the Main scene loads after
 you press *Play*.
 **Reset (optional, off by default):** when you quit to the title screen. A run that
 reached the credits is never reset automatically.
 
+## Game versions
+
+speedrun.com ranks **v2** separately from **v2a / v2b** (the *Version Range*
+subcategory): v2 shipped with the boss fight's debug skip switched on, so the finale
+starts as soon as you reach the arena (fixed in the v2a hotfix). The autosplitter tells
+the builds apart by the game's `Assembly-CSharp.dll` and shows the result as *Game
+Version* in its settings. One script covers all of them.
+
+| Game version | Boss fight | Splits file |
+|---|---|---|
+| v2a, v2b (and v1) | yes | `Camel Camel - Any%.lss`: 7 segments |
+| v2 | no, the finale starts on arrival | `Camel Camel - Any% (v2).lss`: 4 segments (Pickaxe, Trowel, Boss Arena, Finish) |
+
+- Keep **separate splits files** for v2 and for v2a/v2b, so a v2 run never becomes a
+  personal best in your v2a/v2b splits (or the other way round).
+- A splits file **without the boss phase segments** works on every version. The boss
+  phase splits are then not used, even while they are ticked in the settings.
+- On **v2 with the 7-segment file**, the three boss phase segments are skipped
+  automatically right after the Boss Arena split, and Finish still splits at the credits.
+
 ## Install
 
 ### Manual installation
 
-1. Download [`CamelCamel.asl`](CamelCamel.asl) and
-   [`Camel Camel - Any%.lss`](Camel%20Camel%20-%20Any%25.lss) (7 empty segments, no
-   times) from this repository or the release ZIP.
+1. Download [`CamelCamel.asl`](CamelCamel.asl) and the splits file for your game
+   version from this repository or the release ZIP (empty segments, no times):
+   [`Camel Camel - Any%.lss`](Camel%20Camel%20-%20Any%25.lss) (v2a/v2b, 7 segments) or
+   [`Camel Camel - Any% (v2).lss`](Camel%20Camel%20-%20Any%25%20(v2).lss) (v2, 4 segments).
 2. Make sure `asl-help` is in your `LiveSplit\Components` folder. If it isn't, download
    [asl-help](https://github.com/just-ero/asl-help/raw/9a17c5ec7108aba1fe1932358703f4e6adaa6b2c/lib/asl-help)
    (no file extension) and put it in `LiveSplit\Components`.
@@ -80,7 +103,8 @@ remove the manually added Scriptable Auto Splitter from your layout.
 | Write a debug log | off | writes `CamelCamel.log` to the LiveSplit folder (capped at about 2 MB) |
 
 Your splits file needs **one segment per enabled split, in the order above**. If you
-turn a split off, delete its segment.
+turn a split off, delete its segment. The boss phase segments are the exception: a
+splits file without all three of them works whether or not they are ticked.
 
 ## How it behaves
 
@@ -111,8 +135,10 @@ Turn off the splits you do not use and keep the remaining segments in order.
   *Write a debug log*, do a short run, and look at `CamelCamel.log` in the LiveSplit
   folder.
 - **"Game Version: Unsupported"** in the Scriptable Auto Splitter settings means your
-  game files are not the v2b Windows build. The script still tries, but splits may be
-  missing.
+  game files are not one of the known Windows builds (v1, v2, v2a, v2b). The script
+  still tries, but splits may be missing. A known build shows its name instead.
+- **v2: the run stays on "Boss Phase 1".** You are on 1.0.0 or older, which predates v2
+  support. Update `CamelCamel.asl`, or use the 4-segment v2 splits file.
 - **A split didn't fire.** Split by hand. The next autosplits keep working as long as
   LiveSplit is on the right segment. Please
   [open an issue](https://github.com/noblewaves/camel-camel-autosplitter/issues/new/choose)

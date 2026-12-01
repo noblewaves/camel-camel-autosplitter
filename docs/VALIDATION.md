@@ -1,5 +1,40 @@
 # Validation record
 
+## 1.1.0: game versions v1, v2, v2a, v2b (2026-11-30)
+
+- **Natural v2 run on Windows** (LiveSplit 1.8.17, asl-help `9a17c5e`, the 4-segment
+  `Camel Camel - Any% (v2).lss`, debug log on). The build check reported `v2`. Over 11
+  attempts, every attempt started automatically and Pickaxe split in each one that got
+  that far. The completed run split Pickaxe (15.200), Trowel (39.124), Boss Arena
+  (50.679, boss read at the finale on arrival) and Finish (68.194), all automatically.
+  There were no warnings or duplicate splits. Starting a new game run while LiveSplit
+  was still timing the previous one was ignored, as documented.
+
+- **Build comparison.** All four Windows builds from itch.io were decompiled and their
+  scenes read. `UnityPlayer.dll`, the game EXE and the Mono runtime are identical.
+  `Timer`, `FadeScreen`, `Item` and `SceneLoader` are identical, `EvilCamelFight` has the
+  same fields everywhere, and the Main scene's item settings (1 pickaxe, 2 trowels) are
+  identical. The only difference that matters for splitting: v2's arena has
+  `EvilCamelFight.debugMode = 1` with `debugPhase = finale`, and v2's code honours it, so
+  the boss starts at the finale (the devlog's v2a hotfix: "Disabled debug code that
+  skipped the boss fight"). v1 has the same code but `debugMode = 0`.
+- **Live run on the real v2 game** (Linux build of v2, same game code as the Windows
+  build; disposable copy whose arena trigger was enlarged so Main leads straight to the
+  arena; read-only attach; 5-segment run Boss Arena, Phase 1-3, Finish with the v2
+  profile): auto start, item scan found 1 pickaxe and 2 trowels, the boss read as phase
+  4 (finale) right after the arena load, Boss Arena split at the frozen load time
+  (1.040), the three boss phase segments were skipped, and Finish split when the credits
+  stopped the in-game timer (18.617). Run ended.
+- **LiveSplit 1.8.17's own ASL compiler** (Windows) accepts the script, including the
+  `TimerModel` call that skips segments.
+- **30 deterministic scenarios** pass: the 24 from 1.0.0 unchanged, plus v2 with the
+  7-segment and the 4-segment file, a boss first seen at intro then jumping to the
+  finale, undo back onto a skipped segment, attaching inside the v2 arena, and a
+  4-segment file on a build with the boss fight. Three planted bugs (no skip, boss
+  events on v2, no 4-segment mapping) were each caught.
+
+## 1.0.0
+
 Version **1.0.0** for **Camel Camel v2b (Windows)**, LiveSplit 1.8.17, asl-help
 `9a17c5e`. Recorded 2026-11-29.
 

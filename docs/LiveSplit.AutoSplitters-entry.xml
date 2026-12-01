@@ -7,6 +7,6 @@
         <URL>https://github.com/just-ero/asl-help/raw/9a17c5ec7108aba1fe1932358703f4e6adaa6b2c/lib/asl-help</URL>
     </URLs>
     <Type>Script</Type>
-    <Description>Auto start, splits (pickaxe, trowel, boss arena, 3 boss phases, finish), optional title reset and in-game time (by noblewaves)</Description>
+    <Description>Auto start, splits (pickaxe, trowel, boss arena, 3 boss phases, finish), optional title reset and in-game time. Game versions v2, v2a, v2b (by noblewaves)</Description>
     <Website>https://github.com/noblewaves/camel-camel-autosplitter</Website>
 </AutoSplitter>

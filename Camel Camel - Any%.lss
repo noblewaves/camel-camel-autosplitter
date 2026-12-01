@@ -11,7 +11,9 @@
     </Platform>
     <Region>
     </Region>
-    <Variables />
+    <Variables>
+      <Variable name="Version Range">v2a / v2b</Variable>
+    </Variables>
     <CustomVariables />
   </Metadata>
   <Offset>00:00:00</Offset>

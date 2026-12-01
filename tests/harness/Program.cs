@@ -124,7 +124,11 @@ public class Runner
     public readonly List<string> Events = new();
     public bool Verbose;
 
-    public Runner(Dictionary<string, object> compiled) { M = compiled; }
+    public Runner(Dictionary<string, object> compiled)
+    {
+        M = compiled;
+        Timer.SkipHook = i => { Splits.Add((i, -1, "autoskip")); Note($"AUTOSKIP segment {i + 1}"); };
+    }
 
     public dynamic Run(string name)
     {

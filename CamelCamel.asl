@@ -1,8 +1,9 @@
 // =============================================================================
-//  Camel Camel - LiveSplit Auto Splitter (Windows)                      v1.0.0
+//  Camel Camel - LiveSplit Auto Splitter (Windows)                      v1.1.0
 // -----------------------------------------------------------------------------
 //  Game:      Camel Camel by Zaphe (itch.io)
-//  Supported: v2b, Windows build (Unity 6000.3.19f1, Mono)
+//  Supported: Windows builds v1, v2, v2a and v2b (Unity 6000.3.19f1, Mono),
+//             told apart by the SHA-256 of Assembly-CSharp.dll
 //  Needs:     asl-help in LiveSplit\Components (installed automatically when the
 //             splitter is activated from the Splits Editor; see README).
 //
@@ -14,6 +15,13 @@
 //    5 Boss Phase 2   jump phase ends   (boss phase jumping  -> spinning)
 //    6 Boss Phase 3   last pillar breaks (boss phase spinning -> finale)
 //    7 Finish         the in-game timer stops (credits)
+//
+//  Versions:  v2 has no boss fight: it shipped with the fight's debug skip on
+//             (fixed in v2a), so the finale starts as soon as the arena loads.
+//             On v2 the boss phase splits never fire; use a splits file without
+//             them (4 segments), or keep the 7-segment file and the boss phase
+//             segments are skipped automatically after the arena split.
+//             A splits file without boss phase segments works on every version.
 //
 //  Timing:    Game Time = the game's own timer, truncated to whole milliseconds
 //             exactly like the game displays it (in-game timer and final-time
@@ -37,12 +45,24 @@ startup
     vars.Helper.LoadSceneManager = false;
     vars.Helper.AlertGameTime();
 
-    vars.ScriptVersion = "1.0.0";
-    // SHA-256 of Camel Camel_Data\Managed\Assembly-CSharp.dll per supported build
+    vars.ScriptVersion = "1.1.0";
+    // SHA-256 of Camel Camel_Data\Managed\Assembly-CSharp.dll per supported build.
+    // All four builds share the Unity player, the Mono runtime, the classes the
+    // splitter reads (Timer, FadeScreen, Item, EvilCamelFight fields) and the item
+    // settings of the Main scene.
     vars.SupportedBuilds = new Dictionary<string, string>
     {
+        { "B2717917AA267B1071F468756D0432C4DBB0A601C0B583D0938CFA30BBAC9384", "v1" },
+        { "5341BF06B50DC959D5EFAB48A843CEDD689A52F7D9DD94A22610249FE7B541FF", "v2" },
+        { "DBE0BE18E2DBE101650F9AB3B5714EAA5B42BC8C3AB011004BFA6DEB4E6B509C", "v2a" },
         { "C10AAA19A5E1054E45C1804C907AD1DE64633390302200382C81076879C25B47", "v2b" }
     };
+    // v2's arena has EvilCamelFight.debugMode on with debugPhase = finale: the boss
+    // starts at the finale, so there are no boss phases to split (fixed in v2a).
+    vars.NoBossFight = new HashSet<string> { "v2" };
+    vars.Build = "Unknown";
+    vars.BossFight = true;
+    vars.TimerModel = null;
 
     vars.Order = new List<string> { "pickaxe", "trowel", "arena", "boss1", "boss2", "boss3", "finish" };
 
@@ -58,7 +78,7 @@ startup
     settings.Add("reset_title", false, "Reset when you quit to the title screen (a finished run is never reset)", "options");
     settings.Add("debug_log",   false, "Write a debug log to CamelCamel.log in the LiveSplit folder", "options");
 
-    settings.SetToolTip("splits", "Your splits file must contain one segment for every enabled split, in the order shown. If you turn a split off, remove its segment.");
+    settings.SetToolTip("splits", "Your splits file must contain one segment for every enabled split, in the order shown. If you turn a split off, remove its segment. Boss phase segments are optional: a splits file without them works on every game version (v2 has no boss fight).");
     settings.SetToolTip("arena", "Split time is the in-game time of the load into the arena (the in-game timer is frozen while the arena loads).");
     settings.SetToolTip("boss1", "The game starts the jump phase 5 seconds after the camel falls into the pit; this split fires when the jump phase begins.");
     settings.SetToolTip("boss2", "The game starts the spin phase 7 seconds after the camel is pushed over the void; this split fires when the spin phase begins.");
@@ -143,6 +163,7 @@ startup
         vars.LastIgt = 0.0;
         vars.TitleSeen = false;
         vars.CountWarned = false;
+        vars.BossSegWarned = false;
         vars.Done = new HashSet<string>();
         vars.Queue = new List<KeyValuePair<string, double>>();
         vars.SplitNow = false;
@@ -283,12 +304,16 @@ startup
                 }
                 else if (bph > vars.BasePhase)
                 {
-                    for (int p = (int)vars.BasePhase + 1; p <= bph; p++)
+                    if (vars.BossFight)
                     {
-                        if (p == 2) vars.Event("boss1", igt, "boss phase dashing -> jumping");
-                        else if (p == 3) vars.Event("boss2", igt, "boss phase jumping -> spinning");
-                        else if (p == 4) vars.Event("boss3", igt, "boss phase spinning -> finale");
+                        for (int p = (int)vars.BasePhase + 1; p <= bph; p++)
+                        {
+                            if (p == 2) vars.Event("boss1", igt, "boss phase dashing -> jumping");
+                            else if (p == 3) vars.Event("boss2", igt, "boss phase jumping -> spinning");
+                            else if (p == 4) vars.Event("boss3", igt, "boss phase spinning -> finale");
+                        }
                     }
+                    else vars.Msg("Boss phase " + vars.BasePhase + " -> " + bph + ": game version " + vars.Build + " has no boss fight, no boss phase splits.");
                     vars.BasePhase = bph;
                 }
                 else if (bph < vars.BasePhase)
@@ -330,18 +355,63 @@ startup
             foreach (string k in vars.Order) if (cfg[k]) enabled.Add(k);
             int cur = ls.CurrentSplitIndex;
             int count = ls.Run.Count;
+
+            // Boss phase segments are optional. A splits file without them fits every
+            // game version. On a version without a boss fight (v2), a splits file that
+            // has them gets those segments skipped once the arena is reached.
+            var noBoss = new List<string>();
+            foreach (string k in enabled) if (!k.StartsWith("boss")) noBoss.Add(k);
+            bool skipBoss = false;
+            if (noBoss.Count < enabled.Count && count != enabled.Count && count == noBoss.Count)
+            {
+                enabled = noBoss;
+                if (!vars.BossSegWarned)
+                {
+                    vars.BossSegWarned = true;
+                    vars.Msg("The splits file has no boss phase segments (" + count + " segments): boss phase splits are not used.");
+                }
+            }
+            else if (noBoss.Count < enabled.Count && count == enabled.Count && !vars.BossFight)
+            {
+                skipBoss = true;
+            }
+
             if (count != enabled.Count && !vars.CountWarned)
             {
                 vars.CountWarned = true;
                 vars.Msg("WARNING: the splits file has " + count + " segments but " + enabled.Count + " splits are enabled. Splits only fire on their own segment.");
             }
+
+            if (skipBoss && vars.Bound && vars.InArena)
+            {
+                int guard = 0;
+                while (cur >= 0 && cur < count - 1 && enabled[cur].StartsWith("boss") && guard < 8)
+                {
+                    guard++;
+                    try
+                    {
+                        if (vars.TimerModel == null) vars.TimerModel = new TimerModel { CurrentState = ls };
+                        vars.TimerModel.SkipSplit();
+                    }
+                    catch (Exception ex)
+                    {
+                        vars.Msg("Could not skip the " + enabled[cur] + " segment: " + ex.Message);
+                        break;
+                    }
+                    int now = ls.CurrentSplitIndex;
+                    if (now == cur) break;
+                    vars.Msg("Skipped segment " + (cur + 1) + " (" + enabled[cur] + "): game version " + vars.Build + " has no boss fight.");
+                    cur = now;
+                }
+            }
+
             while (vars.Queue.Count > 0 && !vars.SplitNow)
             {
                 var e = vars.Queue[0];
                 vars.Queue.RemoveAt(0);
                 string key = e.Key;
                 int idx = enabled.IndexOf(key);
-                if (idx < 0) vars.Msg("No split for " + key + ": turned off in the settings.");
+                if (idx < 0) vars.Msg("No split for " + key + ": " + (cfg[key] ? "the splits file has no segment for it." : "turned off in the settings."));
                 else if (idx < cur) vars.Msg("No split for " + key + ": its segment was already passed (manual split or skip).");
                 else if (idx > cur) vars.Msg("No split for " + key + ": LiveSplit is on segment " + (cur + 1) + ", this split belongs to segment " + (idx + 1) + ".");
                 else
@@ -395,6 +465,10 @@ init
         vars.Msg("Could not check the game build: " + ex.Message);
     }
     version = build;
+    vars.Build = build;
+    vars.BossFight = !vars.NoBossFight.Contains(build);
+    if (!vars.BossFight)
+        vars.Msg("Game version " + build + " has no boss fight: boss phase splits are not used (their segments are skipped if the splits file has them).");
 
     // ---------------------------------------------------------------- reading
     var g = game;

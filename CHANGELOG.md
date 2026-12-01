@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.1.0 (2026-11-30)
+
+One script for every Windows build of the game: v1, v2, v2a and v2b.
+
+- Validated in a natural v2 run on Windows (LiveSplit 1.8.17, v2 splits file): Game
+  Version showed `v2`, and Pickaxe, Trowel, Boss Arena and Finish all split
+  automatically.
+
+- Build check now knows v1, v2, v2a and v2b (*Game Version* shows the build). They share
+  the Unity player, the Mono runtime, every class and field the splitter reads and the
+  Main scene's item settings, so the same signals work on all of them.
+- v2 has no boss fight: it shipped with the fight's debug skip switched on (fixed in the
+  v2a hotfix), so the finale starts as soon as the arena loads. On v2 the boss phase
+  splits never fire. With a 7-segment splits file their segments are skipped
+  automatically after the Boss Arena split, so Finish still splits at the credits.
+- New `Camel Camel - Any% (v2).lss` (Pickaxe, Trowel, Boss Arena, Finish). A splits
+  file without the boss phase segments now works on every version, even while those
+  splits are ticked in the settings.
+- Both splits files carry speedrun.com's *Version Range* (`v2` / `v2a / v2b`).
+- v2a and v2b behave exactly as in 1.0.0 (all 24 earlier scenarios unchanged).
+
 ## 1.0.0 (2026-11-29)
 
 First stable release for Camel Camel v2b (Windows).

@@ -9,7 +9,7 @@ latest language version.
 cd tests/harness
 dotnet build -c Release -o out
 dotnet out/asl-harness.dll compile  ../../CamelCamel.asl   # C# 5 + latest
-dotnet out/asl-harness.dll fixtures ../../CamelCamel.asl   # 24 behaviour scenarios
+dotnet out/asl-harness.dll fixtures ../../CamelCamel.asl   # 30 behaviour scenarios
 ```
 
 The same two commands run on every push and pull request
@@ -30,13 +30,18 @@ gameTime, reset and split, or start) against a scripted game model. They cover:
 - disabled splits
 - segment-count warnings
 - Game Time matching the game's own millisecond display
+- game version v2 (no boss fight): boss phase segments skipped in a 7-segment file,
+  the 4-segment v2 file, undo and mid-run attach in the arena, and a 4-segment file on a
+  build with the boss fight
 
 They do not touch any game process.
 
 `live` mode drives the script against a running copy of the game's Linux build, using
 a class-info JSON for the asl-help stand-in. Like the autosplitter, it only reads the
 game's memory. Its optional command file can split, skip, undo, reset or start the
-emulated LiveSplit timer by hand.
+emulated LiveSplit timer by hand. The Linux builds' `Assembly-CSharp.dll` hashes differ
+from the Windows ones the script knows, so `CC_BUILD=v2` (etc.) applies a build's profile;
+`CC_SETTINGS=pickaxe=0,trowel=0` and `CC_SEGMENTS=5` change the splits.
 
 `windows/CamelCamelWinCheck.cs` builds with the .NET Framework `csc.exe` on Windows and
 uses an installed LiveSplit's own assemblies:
