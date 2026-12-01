@@ -63,15 +63,6 @@ reached the credits is never reset automatically.
    then double-click it and set *Script Path* to `CamelCamel.asl`.
 5. Right-click LiveSplit > **Compare Against > Game Time**, then save the layout.
 
-### From LiveSplit's autosplitter list (pending review)
-
-The autosplitter has been submitted to LiveSplit's community autosplitter list. Once it
-is accepted: right-click LiveSplit > **Edit Splits...**, set *Game Name* to
-`Camel Camel`, click **Activate**, and compare against **Game Time**. LiveSplit then
-downloads the script and asl-help by itself. Until then, use the manual steps above.
-
-Use only **one** copy of the autosplitter: if you activate it through Edit Splits,
-remove the manually added Scriptable Auto Splitter from your layout.
 
 ## Settings
 
