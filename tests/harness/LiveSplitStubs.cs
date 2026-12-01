@@ -21,6 +21,24 @@ namespace LiveSplit.Model
         public TimingMethod CurrentTimingMethod { get; set; } = TimingMethod.GameTime;
         public int CurrentSplitIndex { get; set; } = -1;
         public RunStub Run { get; set; } = new RunStub(7);
+        // harness only: called with the skipped segment index when a TimerModel skips
+        public System.Action<int> SkipHook;
+    }
+
+    // Same rules as LiveSplit.Model.TimerModel.SkipSplit (LiveSplit 1.8.x): only while
+    // running or paused, and never the last segment.
+    public class TimerModel
+    {
+        public LiveSplitState CurrentState { get; set; }
+        public void SkipSplit()
+        {
+            var s = CurrentState;
+            if ((s.CurrentPhase == TimerPhase.Running || s.CurrentPhase == TimerPhase.Paused) && s.CurrentSplitIndex < s.Run.Count - 1)
+            {
+                s.CurrentSplitIndex++;
+                if (s.SkipHook != null) s.SkipHook(s.CurrentSplitIndex - 1);
+            }
+        }
     }
 }
 

@@ -33,6 +33,15 @@ public static class Live
         if (int.TryParse(Environment.GetEnvironmentVariable("CC_SEGMENTS"), out var segs)) r.Timer.Run = new RunStub(segs);
         r.Run("init");
         Console.WriteLine("init done; version=" + ((dynamic)compiled["init"]).version);
+        // The Linux builds' Assembly-CSharp.dll hashes differ from the Windows ones the
+        // script knows; CC_BUILD=v2 (etc.) applies that build's profile for a live test.
+        var forced = Environment.GetEnvironmentVariable("CC_BUILD");
+        if (!string.IsNullOrEmpty(forced))
+        {
+            r.Vars.Build = forced;
+            r.Vars.BossFight = !((HashSet<string>)r.Vars.NoBossFight).Contains(forced);
+            Console.WriteLine("build profile forced to " + forced + " (boss fight: " + r.Vars.BossFight + ")");
+        }
 
         var sw = Stopwatch.StartNew();
         double lastStatus = -10;
