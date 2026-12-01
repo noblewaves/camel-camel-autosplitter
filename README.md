@@ -8,9 +8,9 @@ Load-free **in-game time**, **auto start** and **autosplits** for
 | | |
 |---|---|
 | Game | [Camel Camel](https://zaphe.itch.io/camel-camel) by Zaphe |
-| Supported builds | **v2, v2a and v2b, Windows** (also v1), Unity 6000.3.19f1, Mono. See [Game versions](#game-versions) |
-| Timing | Game Time = the game's own timer, to the millisecond exactly as the game shows it (speedrun.com's default timing for this game) |
-| Version | **1.1.0**, validated in natural runs on Windows (v2 and v2b, see [Validation](docs/VALIDATION.md)) |
+| Supported builds | **v2, v2a and v2b, Windows**  
+
+
 
 ## Download
 
@@ -46,25 +46,6 @@ you press *Play*.
 **Reset (optional, off by default):** when you quit to the title screen. A run that
 reached the credits is never reset automatically.
 
-## Game versions
-
-speedrun.com ranks **v2** separately from **v2a / v2b** (the *Version Range*
-subcategory): v2 shipped with the boss fight's debug skip switched on, so the finale
-starts as soon as you reach the arena (fixed in the v2a hotfix). The autosplitter tells
-the builds apart by the game's `Assembly-CSharp.dll` and shows the result as *Game
-Version* in its settings. One script covers all of them.
-
-| Game version | Boss fight | Splits file |
-|---|---|---|
-| v2a, v2b (and v1) | yes | `Camel Camel - Any%.lss`: 7 segments |
-| v2 | no, the finale starts on arrival | `Camel Camel - Any% (v2).lss`: 4 segments (Pickaxe, Trowel, Boss Arena, Finish) |
-
-- Keep **separate splits files** for v2 and for v2a/v2b, so a v2 run never becomes a
-  personal best in your v2a/v2b splits (or the other way round).
-- A splits file **without the boss phase segments** works on every version. The boss
-  phase splits are then not used, even while they are ticked in the settings.
-- On **v2 with the 7-segment file**, the three boss phase segments are skipped
-  automatically right after the Boss Arena split, and Finish still splits at the credits.
 
 ## Install
 
@@ -81,8 +62,6 @@ Version* in its settings. One script covers all of them.
 4. Right-click LiveSplit > **Edit Layout... > + > Control > Scriptable Auto Splitter**,
    then double-click it and set *Script Path* to `CamelCamel.asl`.
 5. Right-click LiveSplit > **Compare Against > Game Time**, then save the layout.
-6. Start from the game's title screen and press **Play**. Attaching midway through a
-   run does not auto-start LiveSplit or replay earlier splits.
 
 ### From LiveSplit's autosplitter list (pending review)
 
@@ -106,21 +85,7 @@ Your splits file needs **one segment per enabled split, in the order above**. If
 turn a split off, delete its segment. The boss phase segments are the exception: a
 splits file without all three of them works whether or not they are ticked.
 
-## How it behaves
 
-- It **only reads** the game's memory. It never writes to the game, injects anything,
-  presses keys or uses the network. The only file it writes is the optional debug log.
-- Each split fires **once per attempt**, and only while LiveSplit is on **that split's
-  segment**:
-  - If you split by hand first, the autosplitter does not split again.
-  - If you skip a segment, its autosplit is dropped.
-  - Undo never causes an instant double split.
-- Pausing, arena reloads (out of bounds) and closing the game never start, split or
-  reset anything. While the game is closed, Game Time keeps its last value.
-- If LiveSplit (or the game) is started mid-run, the autosplitter follows the running
-  in-game timer but does not replay splits for things that already happened.
-- If you start a new game run while LiveSplit still shows the previous attempt, the new
-  run is not mixed into it. Reset LiveSplit (or turn on the title-screen reset).
 
 ### Other categories
 
@@ -139,10 +104,7 @@ Turn off the splits you do not use and keep the remaining segments in order.
   still tries, but splits may be missing. A known build shows its name instead.
 - **v2: the run stays on "Boss Phase 1".** You are on 1.0.0 or older, which predates v2
   support. Update `CamelCamel.asl`, or use the 4-segment v2 splits file.
-- **A split didn't fire.** Split by hand. The next autosplits keep working as long as
-  LiveSplit is on the right segment. Please
-  [open an issue](https://github.com/noblewaves/camel-camel-autosplitter/issues/new/choose)
-  and attach your `CamelCamel.log`.
+
 
 
 
